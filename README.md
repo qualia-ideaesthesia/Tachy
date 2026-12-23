@@ -1,80 +1,101 @@
 # Tachy
 
-**An Arcaea Discord bot for B50 generation, personalized chart recommendations, and account management.**
-
-Tachy connects your Discord account to an Arcaea account and provides tools to review your performance, discover charts to practice, and manage account settings.
+A Discord bot for Arcaea: Best 50 poster generation, personalized chart
+recommendations, and account management against a private Arcaea server.
 
 ## Features
 
-### Best 50 Generation
+### Best 50 Poster (`/b50`)
 
-Generate a visual representation of your Best 50 (B50) records.
+Renders your best 50 records as a single landscape image in the style of the
+official Arcaea best-record poster:
 
-- Fetches the player's best records from the Arcaea server API.
-- Displays song jackets, chart constants, scores, and play ratings.
-- Uses difficulty-specific colors to distinguish chart levels.
-- Includes the player's username and potential (PTT) in the Discord embed.
+- Header with the series wordmark, your banner ribbon, diamond partner avatar
+  and potential plate (tier selected from the rating bands).
+- A card grid where each record shows rank, chart level badge, achieved
+  potential (three decimals), clear-grade glyph, score overlaid on the album
+  art, and the song title band beneath.
+- Album jackets when available, designed placeholder covers otherwise;
+  background plate chosen from your current world map theme.
 
-### Personalized Chart Recommendations
+### Personalized Recommendations (`/recommendations`)
 
-Get three charts selected for your current skill level.
+Builds a player profile from B50 records, recent plays (R30) and official PTT,
+estimates warm-up / base / challenge chart constants, then selects one chart
+per bucket with score-weighted random selection (deterministic fallback). An
+OpenAI-compatible endpoint can replace the selector when configured; song
+metadata always comes from the song list and server database.
 
-Tachy analyzes your B50 records, recent plays (R30), and official PTT to build a player profile and estimate suitable chart constants.
+### Account Management
 
-Recommendations are divided into three categories:
-
-| Category | Purpose |
-|----------|---------|
-| Warm-up | A relatively comfortable chart to get started. |
-| Base | A chart around your estimated training level. |
-| Challenge | A chart intended to push your current limits. |
-
-The recommendation pipeline combines statistical analysis, candidate filtering, and an OpenAI-compatible LLM endpoint to select suitable charts from the available candidates.
-
-Song metadata and chart constants are retrieved from the song list and server database rather than invented by the LLM.
-
-### Account Linking
-
-Link a Discord account to an existing Arcaea account using its username.
-
-The association is stored locally in a separate SQLite database, allowing users to access their records without entering their username every time.
-
-### Memory Management
-
-Update the linked Arcaea account's memory value through a Discord slash command.
-
-### Latency Check
-
-Check the bot's Discord gateway latency and response time.
+- `/link <username>` binds a Discord account to an Arcaea account, stored in a
+  local SQLite link database.
+- `/changemem <memory>` updates the linked account's memory value.
+- `/ping` reports gateway latency and response time.
 
 ## Commands
 
 | Command | Description |
 |---------|-------------|
 | `/link <username>` | Link your Discord account to an Arcaea account. |
-| `/b50` | Generate an image of your Best 50 records. |
+| `/b50` | Generate your Best 50 poster image. |
 | `/recommendations` | Get three personalized chart recommendations. |
 | `/changemem <memory>` | Change the linked account's memory value. |
-| `/ping` | Check the bot's latency. |
+| `/ping` | Check bot latency. |
 
 Account-specific commands require a linked Arcaea account.
 
+## Project Structure
+
+```
+api/            Arcaea server API client and song metadata indexes
+bot.py          Bot factory, cog registration and startup warm-up
+cogs/           Slash command cogs (account, b50, recommendations, general)
+config/         Environment-backed configuration with validation
+constants.py    Shared domain constants (record counts, difficulty names)
+database/       SQLite access: server database queries and link storage
+recommendation/ Profile building, candidate scoring and chart selection
+render/         B50 poster renderer, layout math and visual-kit resolution
+files/          Runtime assets (untracked; see files/README.md manifest)
+```
+
+## Configuration
+
+Copy `.env` values into your environment or a local `.env` file:
+
+| Variable | Purpose |
+|----------|---------|
+| `TACHY_DISCORD_BOT_TOKEN` | Discord bot token. |
+| `TACHY_SERVER_URL` / `TACHY_API_TOKEN` | Arcaea server API endpoint and token. |
+| `TACHY_DB_PATH` | Server SQLite database (chart constants, user rows). |
+| `TACHY_LINK_DB_PATH` | Local Discord ↔ Arcaea link database. |
+| `TACHY_SONGLIST_PATH` | Song list JSON for metadata and search. |
+| `TACHY_JACKET_PATH` | Album jacket directory (optional). |
+| `TACHY_FONT_PATH` | Body font file. |
+| `TACHY_CHART_CONSTANT_SCALE` | Override chart constant scaling (0 = auto-detect). |
+| `OPENAI_BASE_URL` / `OPENAI_API_KEY` / `OPENAI_MODEL` | Optional LLM selector for recommendations. |
+
+## Runtime Assets
+
+Game-derived assets under `files/` are user-provided and not tracked in git;
+the expected layout, filename patterns and fallback behaviour are documented in
+[`files/README.md`](files/README.md). Missing groups degrade gracefully except
+for the wordmark logo and fonts.
+
 ## Requirements
 
-- Python 3.10 or newer
-- A Discord application and bot token
-- An accessible Arcaea server exposing the API endpoints used by Tachy
-- Access to the server's SQLite database
-- A compatible song list JSON file
-- Album jacket assets (optional, but recommended)
-- An OpenAI-compatible API endpoint for chart recommendations
+- Python 3.10+ with `discord.py`, `requests` and `Pillow` (optional:
+  `python-dotenv`).
+- An accessible Arcaea server exposing the API endpoints used by Tachy, plus
+  its SQLite database and song list.
+- An OpenAI-compatible endpoint for LLM-backed recommendations (optional).
 
-The recommendation feature requires an LLM service. The B50 generation and account management features do not use the LLM endpoint.
-
-## Installation
-
-Clone the repository:
+## Running
 
 ```bash
-git clone <repository-url>
 cd Tachy
+python main.py
+```
+
+Configuration is validated at startup; missing required settings abort with a
+listed report instead of failing inside commands.

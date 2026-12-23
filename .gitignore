@@ -2,3 +2,14 @@ __pycache__/
 *.pyc
 .venv/
 tachy.db
+.DS_Store
+
+# Local configuration, databases and working notes never ship with the repo.
+.env
+*.db
+MEMORY.md
+
+# Game-derived runtime assets are user-provided and not redistributed here;
+# only this manifest is tracked (see files/README.md).
+files/*
+!files/README.md
